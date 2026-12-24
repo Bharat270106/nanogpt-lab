@@ -5,9 +5,10 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.app.engine import ModelRegistry
 from backend.app.schemas import (
@@ -18,8 +19,10 @@ from backend.app.schemas import (
 )
 
 
-def create_app(artifacts_dir: Path | None = None) -> FastAPI:
-    resolved_artifacts = artifacts_dir or (Path(__file__).resolve().parents[2] / "artifacts")
+def create_app(artifacts_dir: Path | None = None, frontend_dist_dir: Path | None = None) -> FastAPI:
+    repo_root = Path(__file__).resolve().parents[2]
+    resolved_artifacts = artifacts_dir or (repo_root / "artifacts")
+    resolved_dist = frontend_dist_dir or (repo_root / "frontend" / "dist")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -85,6 +88,17 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    if (resolved_dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=str(resolved_dist / "assets")), name="assets")
+    index_html = resolved_dist / "index.html"
+    if index_html.is_file():
+
+        @app.get("/{full_path:path}")
+        def serve_spa(full_path: str):
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Not Found")
+            return FileResponse(index_html)
 
     return app
 

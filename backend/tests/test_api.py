@@ -169,3 +169,22 @@ def test_api_serves_from_npz_without_pt_checkpoint(tmp_path: Path):
         assert events[0][0] == "prompt"
         assert sum(1 for n, _ in events if n == "token") == 4
         assert events[-1][0] == "done"
+
+
+def test_spa_static_fallback_serves_index_without_swallowing_api_404(tmp_path: Path):
+    dist_dir = tmp_path / "dist"
+    (dist_dir / "assets").mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html><body>nanoGPT Lab</body></html>", encoding="utf-8")
+
+    app = create_app(artifacts_dir=tmp_path, frontend_dist_dir=dist_dir)
+    with TestClient(app) as client:
+        root = client.get("/")
+        assert root.status_code == 200
+        assert "nanoGPT Lab" in root.text
+
+        spa = client.get("/benchmarks")
+        assert spa.status_code == 200
+        assert "nanoGPT Lab" in spa.text
+
+        missing_api = client.get("/api/nonexistent")
+        assert missing_api.status_code == 404
