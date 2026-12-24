@@ -5,7 +5,6 @@ data/
 scripts/
 docs/
 backend/tests/
-backend/requirements.txt
 backend/nanogpt/model.py
 artifacts/*.pt
 frontend/node_modules/
