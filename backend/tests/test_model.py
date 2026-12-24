@@ -1,5 +1,5 @@
 import torch
-from backend.nanogpt.model import GPT, GPTConfig
+from nanogpt.model import GPT, GPTConfig
 
 
 def test_causal_mask_invariance_and_attention_weights():

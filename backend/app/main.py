@@ -10,8 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.app.engine import ModelRegistry
-from backend.app.schemas import (
+from app.engine import ModelRegistry
+from app.schemas import (
     GenerateRequest,
     HealthResponse,
     TokenizeCompareRequest,
@@ -20,8 +20,12 @@ from backend.app.schemas import (
 
 
 def create_app(artifacts_dir: Path | None = None, frontend_dist_dir: Path | None = None) -> FastAPI:
-    repo_root = Path(__file__).resolve().parents[2]
-    resolved_artifacts = artifacts_dir or (repo_root / "artifacts")
+    backend_root = Path(__file__).resolve().parents[1]
+    repo_root = backend_root.parent
+    default_artifacts = backend_root / "artifacts"
+    if not default_artifacts.exists():
+        default_artifacts = repo_root / "artifacts"
+    resolved_artifacts = artifacts_dir or default_artifacts
     resolved_dist = frontend_dist_dir or (repo_root / "frontend" / "dist")
 
     @asynccontextmanager

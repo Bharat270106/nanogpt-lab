@@ -11,9 +11,9 @@ from typing import Any, Literal
 
 import torch
 
-from backend.nanogpt.model import GPT, GPTConfig
-from backend.nanogpt.tokenizers.bpe import BPETokenizer
-from backend.nanogpt.tokenizers.char import CharTokenizer
+from nanogpt.model import GPT, GPTConfig
+from nanogpt.tokenizers.bpe import BPETokenizer
+from nanogpt.tokenizers.char import CharTokenizer
 
 
 def compute_bpc(val_loss: float, val_tokens: int, val_chars: int) -> float:

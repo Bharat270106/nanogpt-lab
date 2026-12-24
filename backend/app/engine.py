@@ -11,21 +11,21 @@ from typing import Any, Iterator
 import numpy as np
 from fastapi import HTTPException
 
-from backend.app.schemas import (
+from app.schemas import (
     GenerateRequest,
     ModelInfo,
     ModelKind,
     TokenizedView,
     TokenizeCompareResponse,
 )
-from backend.nanogpt.numpy_gpt import NumpyGPT, softmax_1d
-from backend.nanogpt.tokenizers.base import BaseTokenizer
-from backend.nanogpt.tokenizers.bpe import BPETokenizer
-from backend.nanogpt.tokenizers.char import CharTokenizer
+from nanogpt.numpy_gpt import NumpyGPT, softmax_1d
+from nanogpt.tokenizers.base import BaseTokenizer
+from nanogpt.tokenizers.bpe import BPETokenizer
+from nanogpt.tokenizers.char import CharTokenizer
 
 try:
     import torch
-    from backend.nanogpt.model import GPT, GPTConfig
+    from nanogpt.model import GPT, GPTConfig
 
     _HAS_TORCH = True
 except ImportError:  # pragma: no cover - exercised in lightweight serverless runtime

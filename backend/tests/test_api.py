@@ -4,9 +4,9 @@ from pathlib import Path
 import torch
 from fastapi.testclient import TestClient
 
-from backend.app.main import create_app
-from backend.nanogpt.model import GPT, GPTConfig
-from backend.nanogpt.tokenizers.char import CharTokenizer
+from app.main import create_app
+from nanogpt.model import GPT, GPTConfig
+from nanogpt.tokenizers.char import CharTokenizer
 
 
 def _parse_sse(raw_text: str) -> list[tuple[str, dict]]:
@@ -118,7 +118,7 @@ def test_generate_stream_validation_clamping_and_incremental_attention(tmp_path:
 
 
 def test_bpe_stream_emits_lossless_decoded_text_for_multibyte_utf8(tmp_path: Path):
-    from backend.nanogpt.tokenizers.bpe import BPETokenizer
+    from nanogpt.tokenizers.bpe import BPETokenizer
 
     tok = BPETokenizer.train("a—b’c\n" * 5, vocab_size=260)
     tok.save(tmp_path / "bpe_tokenizer.json")

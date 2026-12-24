@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from backend.nanogpt.model import GPT, GPTConfig
-from backend.nanogpt.numpy_gpt import NumpyGPT
+from nanogpt.model import GPT, GPTConfig
+from nanogpt.numpy_gpt import NumpyGPT
 from scripts.export_weights import export_checkpoint_to_npz
 
 

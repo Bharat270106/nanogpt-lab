@@ -1,6 +1,6 @@
 from pathlib import Path
-from backend.nanogpt.tokenizers.char import CharTokenizer
-from backend.nanogpt.tokenizers.bpe import BPETokenizer
+from nanogpt.tokenizers.char import CharTokenizer
+from nanogpt.tokenizers.bpe import BPETokenizer
 
 
 def test_char_tokenizer_roundtrip_and_unseen_unk(tmp_path: Path):

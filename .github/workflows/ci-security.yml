@@ -20,12 +20,12 @@ jobs:
       - name: Install dependencies (CPU test env)
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest httpx pip-audit
+          pip install -r backend/requirements.txt pytest httpx pip-audit
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Run Python unit & API tests
-        run: PYTHONPATH=. pytest backend/tests/ -v -k "not test_torch_cuda_available"
+        run: pytest -v -k "not test_torch_cuda_available"
       - name: Audit Python production requirements
-        run: pip-audit -r requirements.txt --strict
+        run: pip-audit -r backend/requirements.txt --strict
 
   frontend-tests-and-audit:
     runs-on: ubuntu-latest

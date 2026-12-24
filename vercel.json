@@ -1,13 +1,27 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd frontend && npm ci && npm run build",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "{artifacts/*.npz,artifacts/*.json,backend/app/**,backend/nanogpt/tokenizers/**,backend/nanogpt/numpy_gpt.py,frontend/dist/**}",
-      "excludeFiles": "{backend/tests/**,backend/requirements.txt,backend/nanogpt/model.py,data/**,scripts/**,artifacts/*.pt,frontend/src/**,frontend/node_modules/**}"
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
+    },
+    "backend": {
+      "root": "backend/",
+      "entrypoint": "main:app",
+      "functions": {
+        "main.py": {
+          "maxDuration": 60,
+          "excludeFiles": "{tests/**,nanogpt/model.py}"
+        }
+      }
     }
   },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ],
   "headers": [
     {
       "source": "/(.*)",
