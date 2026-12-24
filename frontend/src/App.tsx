@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchHealth, streamGenerate } from "./api/client";
 import { AttentionInspector } from "./components/AttentionInspector";
+import { BenchmarkDashboard } from "./components/BenchmarkDashboard";
 import { ControlsPanel } from "./components/ControlsPanel";
 import { TokenStream } from "./components/TokenStream";
+import { TokenizerSandbox } from "./components/TokenizerSandbox";
 import { TopKPanel } from "./components/TopKPanel";
 import type { HealthResponse, ModelKind, TokenItem, TopKItem } from "./types/api";
 import {
@@ -218,8 +220,9 @@ export default function App() {
             />
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-400">
-            Tokenizer Sandbox &amp; Benchmarks loading in Task 9...
+          <div className="space-y-5">
+            <TokenizerSandbox />
+            <BenchmarkDashboard />
           </div>
         )}
       </main>
