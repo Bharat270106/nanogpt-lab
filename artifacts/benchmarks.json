@@ -1,0 +1,342 @@
+{
+  "corpus": {
+    "chars": 379180,
+    "lines": 10804,
+    "train_chars": 341262,
+    "val_chars": 37918
+  },
+  "models": {
+    "char": {
+      "tokenizer_type": "char",
+      "vocab_size": 96,
+      "block_size": 256,
+      "n_layer": 4,
+      "n_head": 4,
+      "n_embd": 128,
+      "param_count": 833792,
+      "total_tokens": 379180,
+      "train_tokens": 341262,
+      "val_tokens": 37918,
+      "compression_ratio": 1.0,
+      "tokens_per_sec": 112922.8,
+      "final_val_loss": 1.6511,
+      "final_val_ppl": 5.213,
+      "final_val_bpc": 2.382,
+      "history": [
+        {
+          "step": 0,
+          "train_loss": 4.5664,
+          "val_loss": 4.5905,
+          "val_ppl": 98.548,
+          "val_bpc": 6.6227
+        },
+        {
+          "step": 100,
+          "train_loss": 2.5106,
+          "val_loss": 2.5381,
+          "val_ppl": 12.656,
+          "val_bpc": 3.6617
+        },
+        {
+          "step": 200,
+          "train_loss": 2.4352,
+          "val_loss": 2.4501,
+          "val_ppl": 11.589,
+          "val_bpc": 3.5347
+        },
+        {
+          "step": 300,
+          "train_loss": 2.3944,
+          "val_loss": 2.4267,
+          "val_ppl": 11.321,
+          "val_bpc": 3.501
+        },
+        {
+          "step": 400,
+          "train_loss": 2.2979,
+          "val_loss": 2.3385,
+          "val_ppl": 10.366,
+          "val_bpc": 3.3738
+        },
+        {
+          "step": 500,
+          "train_loss": 2.1853,
+          "val_loss": 2.2443,
+          "val_ppl": 9.434,
+          "val_bpc": 3.2378
+        },
+        {
+          "step": 600,
+          "train_loss": 2.0963,
+          "val_loss": 2.1606,
+          "val_ppl": 8.676,
+          "val_bpc": 3.1171
+        },
+        {
+          "step": 700,
+          "train_loss": 1.9991,
+          "val_loss": 2.07,
+          "val_ppl": 7.924,
+          "val_bpc": 2.9863
+        },
+        {
+          "step": 800,
+          "train_loss": 1.9208,
+          "val_loss": 2.0025,
+          "val_ppl": 7.408,
+          "val_bpc": 2.889
+        },
+        {
+          "step": 900,
+          "train_loss": 1.8364,
+          "val_loss": 1.9129,
+          "val_ppl": 6.773,
+          "val_bpc": 2.7597
+        },
+        {
+          "step": 1000,
+          "train_loss": 1.7871,
+          "val_loss": 1.872,
+          "val_ppl": 6.501,
+          "val_bpc": 2.7007
+        },
+        {
+          "step": 1100,
+          "train_loss": 1.7328,
+          "val_loss": 1.8376,
+          "val_ppl": 6.281,
+          "val_bpc": 2.651
+        },
+        {
+          "step": 1200,
+          "train_loss": 1.6905,
+          "val_loss": 1.7731,
+          "val_ppl": 5.889,
+          "val_bpc": 2.558
+        },
+        {
+          "step": 1300,
+          "train_loss": 1.6444,
+          "val_loss": 1.7437,
+          "val_ppl": 5.719,
+          "val_bpc": 2.5157
+        },
+        {
+          "step": 1400,
+          "train_loss": 1.6111,
+          "val_loss": 1.7223,
+          "val_ppl": 5.597,
+          "val_bpc": 2.4847
+        },
+        {
+          "step": 1500,
+          "train_loss": 1.5934,
+          "val_loss": 1.7172,
+          "val_ppl": 5.569,
+          "val_bpc": 2.4773
+        },
+        {
+          "step": 1600,
+          "train_loss": 1.5561,
+          "val_loss": 1.6855,
+          "val_ppl": 5.395,
+          "val_bpc": 2.4316
+        },
+        {
+          "step": 1700,
+          "train_loss": 1.5549,
+          "val_loss": 1.6674,
+          "val_ppl": 5.298,
+          "val_bpc": 2.4056
+        },
+        {
+          "step": 1800,
+          "train_loss": 1.5374,
+          "val_loss": 1.6673,
+          "val_ppl": 5.298,
+          "val_bpc": 2.4054
+        },
+        {
+          "step": 1900,
+          "train_loss": 1.5299,
+          "val_loss": 1.6575,
+          "val_ppl": 5.246,
+          "val_bpc": 2.3913
+        },
+        {
+          "step": 2000,
+          "train_loss": 1.5134,
+          "val_loss": 1.6511,
+          "val_ppl": 5.213,
+          "val_bpc": 2.382
+        }
+      ]
+    },
+    "bpe": {
+      "tokenizer_type": "bpe",
+      "vocab_size": 512,
+      "block_size": 256,
+      "n_layer": 4,
+      "n_head": 4,
+      "n_embd": 128,
+      "param_count": 887040,
+      "total_tokens": 178073,
+      "train_tokens": 159853,
+      "val_tokens": 18220,
+      "compression_ratio": 2.1294,
+      "tokens_per_sec": 141513.3,
+      "final_val_loss": 3.3437,
+      "final_val_ppl": 28.324,
+      "final_val_bpc": 2.318,
+      "history": [
+        {
+          "step": 0,
+          "train_loss": 6.2488,
+          "val_loss": 6.2269,
+          "val_ppl": 506.16,
+          "val_bpc": 4.3166
+        },
+        {
+          "step": 100,
+          "train_loss": 4.2648,
+          "val_loss": 4.2668,
+          "val_ppl": 71.29,
+          "val_bpc": 2.9578
+        },
+        {
+          "step": 200,
+          "train_loss": 3.7575,
+          "val_loss": 3.8893,
+          "val_ppl": 48.876,
+          "val_bpc": 2.6962
+        },
+        {
+          "step": 300,
+          "train_loss": 3.5805,
+          "val_loss": 3.7727,
+          "val_ppl": 43.499,
+          "val_bpc": 2.6154
+        },
+        {
+          "step": 400,
+          "train_loss": 3.477,
+          "val_loss": 3.7136,
+          "val_ppl": 41.0,
+          "val_bpc": 2.5744
+        },
+        {
+          "step": 500,
+          "train_loss": 3.3831,
+          "val_loss": 3.6366,
+          "val_ppl": 37.964,
+          "val_bpc": 2.521
+        },
+        {
+          "step": 600,
+          "train_loss": 3.2499,
+          "val_loss": 3.5707,
+          "val_ppl": 35.543,
+          "val_bpc": 2.4753
+        },
+        {
+          "step": 700,
+          "train_loss": 3.1335,
+          "val_loss": 3.5288,
+          "val_ppl": 34.084,
+          "val_bpc": 2.4463
+        },
+        {
+          "step": 800,
+          "train_loss": 3.0171,
+          "val_loss": 3.4601,
+          "val_ppl": 31.821,
+          "val_bpc": 2.3987
+        },
+        {
+          "step": 900,
+          "train_loss": 2.894,
+          "val_loss": 3.4168,
+          "val_ppl": 30.472,
+          "val_bpc": 2.3686
+        },
+        {
+          "step": 1000,
+          "train_loss": 2.8268,
+          "val_loss": 3.4072,
+          "val_ppl": 30.18,
+          "val_bpc": 2.362
+        },
+        {
+          "step": 1100,
+          "train_loss": 2.708,
+          "val_loss": 3.3917,
+          "val_ppl": 29.716,
+          "val_bpc": 2.3512
+        },
+        {
+          "step": 1200,
+          "train_loss": 2.6391,
+          "val_loss": 3.3614,
+          "val_ppl": 28.831,
+          "val_bpc": 2.3303
+        },
+        {
+          "step": 1300,
+          "train_loss": 2.5562,
+          "val_loss": 3.3321,
+          "val_ppl": 27.998,
+          "val_bpc": 2.3099
+        },
+        {
+          "step": 1400,
+          "train_loss": 2.4949,
+          "val_loss": 3.3445,
+          "val_ppl": 28.347,
+          "val_bpc": 2.3185
+        },
+        {
+          "step": 1500,
+          "train_loss": 2.4524,
+          "val_loss": 3.3297,
+          "val_ppl": 27.93,
+          "val_bpc": 2.3083
+        },
+        {
+          "step": 1600,
+          "train_loss": 2.4072,
+          "val_loss": 3.3325,
+          "val_ppl": 28.009,
+          "val_bpc": 2.3102
+        },
+        {
+          "step": 1700,
+          "train_loss": 2.3683,
+          "val_loss": 3.3149,
+          "val_ppl": 27.52,
+          "val_bpc": 2.298
+        },
+        {
+          "step": 1800,
+          "train_loss": 2.3404,
+          "val_loss": 3.3284,
+          "val_ppl": 27.894,
+          "val_bpc": 2.3074
+        },
+        {
+          "step": 1900,
+          "train_loss": 2.3256,
+          "val_loss": 3.3074,
+          "val_ppl": 27.314,
+          "val_bpc": 2.2928
+        },
+        {
+          "step": 2000,
+          "train_loss": 2.2924,
+          "val_loss": 3.3437,
+          "val_ppl": 28.324,
+          "val_bpc": 2.318
+        }
+      ]
+    }
+  }
+}
