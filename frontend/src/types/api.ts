@@ -28,6 +28,7 @@ export interface TopKItem {
 
 export interface PromptEvent {
   tokens: TokenItem[];
+  decoded_text?: string;
   attentions: number[][][][];
   effective_max_new_tokens: number;
   clamped: boolean;
@@ -36,6 +37,7 @@ export interface PromptEvent {
 export interface TokenEvent {
   step: number;
   token: TokenItem;
+  decoded_text?: string;
   top_k: TopKItem[];
   attention_rows: number[][][];
 }

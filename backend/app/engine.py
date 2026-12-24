@@ -141,6 +141,7 @@ class ModelRegistry:
         logits, _, attns = model(idx, return_attentions=True)
         assert attns is not None
 
+        all_ids = list(prompt_ids)
         prompt_len = len(prompt_ids)
         prompt_attns: list[list[list[list[float]]]] = []
         for layer_attn in attns:
@@ -158,47 +159,53 @@ class ModelRegistry:
             "prompt",
             {
                 "tokens": prompt_tokens,
+                "decoded_text": tok.decode(all_ids),
                 "attentions": prompt_attns,
                 "effective_max_new_tokens": effective_max,
                 "clamped": clamped,
             },
         )
 
-        next_logits = logits[:, -1, :]
-        for step in range(effective_max):
-            scaled = next_logits / temperature
-            k_filter = min(top_k, scaled.size(-1))
-            top_vals, _ = torch.topk(scaled, k_filter)
-            filtered = scaled.masked_fill(scaled < top_vals[:, [-1]], float("-inf"))
-            probs = F.softmax(filtered, dim=-1)
-            next_token = torch.multinomial(probs, num_samples=1)
-            next_id = int(next_token[0, 0].item())
-
-            k_disp = min(top_k, scaled.size(-1))
-            top_probs, top_ids = torch.topk(probs[0], k_disp)
-            top_k_items = [
-                {
-                    "id": int(tid.item()),
-                    "text": tok.token_to_str(int(tid.item())),
-                    "prob": round(float(prob.item()), 5),
-                }
-                for tid, prob in zip(top_ids, top_probs)
-            ]
-
-            idx = torch.cat([idx, next_token], dim=1)
-            logits, _, step_attns = model(idx, return_attentions=True)
-            assert step_attns is not None
+        try:
             next_logits = logits[:, -1, :]
+            for step in range(effective_max):
+                scaled = next_logits / temperature
+                k_filter = min(top_k, scaled.size(-1))
+                top_vals, _ = torch.topk(scaled, k_filter)
+                filtered = scaled.masked_fill(scaled < top_vals[:, [-1]], float("-inf"))
+                probs = F.softmax(filtered, dim=-1)
+                next_token = torch.multinomial(probs, num_samples=1)
+                next_id = int(next_token[0, 0].item())
+                all_ids.append(next_id)
 
-            attention_rows = [_round_list(layer_attn[0, :, -1, :]) for layer_attn in step_attns]
-            yield _format_sse(
-                "token",
-                {
-                    "step": step,
-                    "token": {"id": next_id, "text": tok.token_to_str(next_id)},
-                    "top_k": top_k_items,
-                    "attention_rows": attention_rows,
-                },
-            )
+                k_disp = min(top_k, scaled.size(-1))
+                top_probs, top_ids = torch.topk(probs[0], k_disp)
+                top_k_items = [
+                    {
+                        "id": int(tid.item()),
+                        "text": tok.token_to_str(int(tid.item())),
+                        "prob": round(float(prob.item()), 5),
+                    }
+                    for tid, prob in zip(top_ids, top_probs)
+                ]
 
-        yield _format_sse("done", {"total_tokens": prompt_len + effective_max})
+                idx = torch.cat([idx, next_token], dim=1)
+                logits, _, step_attns = model(idx, return_attentions=True)
+                assert step_attns is not None
+                next_logits = logits[:, -1, :]
+
+                attention_rows = [_round_list(layer_attn[0, :, -1, :]) for layer_attn in step_attns]
+                yield _format_sse(
+                    "token",
+                    {
+                        "step": step,
+                        "token": {"id": next_id, "text": tok.token_to_str(next_id)},
+                        "decoded_text": tok.decode(all_ids),
+                        "top_k": top_k_items,
+                        "attention_rows": attention_rows,
+                    },
+                )
+
+            yield _format_sse("done", {"total_tokens": prompt_len + effective_max})
+        except Exception as exc:  # noqa: BLE001 - report mid-stream error over SSE
+            yield _format_sse("error", {"detail": str(exc)})

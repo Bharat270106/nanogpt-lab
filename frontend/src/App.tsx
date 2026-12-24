@@ -27,6 +27,7 @@ export default function App() {
   const [maxNewTokens, setMaxNewTokens] = useState(48);
 
   const [tokens, setTokens] = useState<TokenItem[]>([]);
+  const [decodedText, setDecodedText] = useState("");
   const [promptCount, setPromptCount] = useState(0);
   const [stepTopK, setStepTopK] = useState<TopKItem[][]>([]);
   const [attention, setAttention] = useState<AttentionMatrix>([]);
@@ -36,6 +37,7 @@ export default function App() {
   const [clampedNotice, setClampedNotice] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const tokenCountRef = useRef(0);
 
   useEffect(() => {
     fetchHealth()
@@ -57,7 +59,9 @@ export default function App() {
     setStreamError(null);
     setClampedNotice(null);
     setTokens([]);
+    setDecodedText("");
     setPromptCount(0);
+    tokenCountRef.current = 0;
     setStepTopK([]);
     setAttention([]);
     setSelectedIdx(null);
@@ -73,7 +77,9 @@ export default function App() {
         },
         {
           onPrompt: (evt) => {
+            tokenCountRef.current = evt.tokens.length;
             setTokens(evt.tokens);
+            setDecodedText(evt.decoded_text ?? evt.tokens.map((t) => t.text).join(""));
             setPromptCount(evt.tokens.length);
             const nLayer = evt.attentions.length;
             const nHead = evt.attentions[0]?.length ?? 0;
@@ -86,29 +92,40 @@ export default function App() {
             }
           },
           onToken: (evt) => {
-            setTokens((prev) => {
-              const next = [...prev, evt.token];
-              setSelectedIdx(next.length - 1);
-              return next;
-            });
+            tokenCountRef.current += 1;
+            const nextSelected = tokenCountRef.current - 1;
+            setTokens((prev) => [...prev, evt.token]);
+            if (evt.decoded_text !== undefined) {
+              setDecodedText(evt.decoded_text);
+            } else {
+              setDecodedText((prev) => prev + evt.token.text);
+            }
+            setSelectedIdx(nextSelected);
             setStepTopK((prev) => [...prev, evt.top_k]);
             setAttention((prev) => appendAttentionRow(prev, evt.attention_rows));
           },
           onDone: () => {
-            setIsStreaming(false);
+            if (abortRef.current === controller) {
+              setIsStreaming(false);
+            }
           },
           onError: (msg) => {
-            setStreamError(msg);
-            setIsStreaming(false);
+            if (abortRef.current === controller) {
+              setStreamError(msg);
+              setIsStreaming(false);
+            }
           },
         },
         controller.signal,
       );
     } catch (err: unknown) {
-      if ((err as Error).name !== "AbortError") {
+      if ((err as Error).name !== "AbortError" && abortRef.current === controller) {
         setStreamError(err instanceof Error ? err.message : "Streaming error");
       }
-      setIsStreaming(false);
+    } finally {
+      if (abortRef.current === controller) {
+        setIsStreaming(false);
+      }
     }
   };
 
@@ -196,6 +213,7 @@ export default function App() {
               <div className="lg:col-span-7">
                 <TokenStream
                   tokens={tokens}
+                  decodedText={decodedText}
                   promptCount={promptCount}
                   selectedIdx={selectedIdx}
                   onSelectToken={setSelectedIdx}

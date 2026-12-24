@@ -115,3 +115,31 @@ def test_generate_stream_validation_clamping_and_incremental_attention(tmp_path:
 
         assert events[-1][0] == "done"
         assert events[-1][1]["total_tokens"] == 16
+
+
+def test_bpe_stream_emits_lossless_decoded_text_for_multibyte_utf8(tmp_path: Path):
+    from backend.nanogpt.tokenizers.bpe import BPETokenizer
+
+    tok = BPETokenizer.train("a—b’c\n" * 5, vocab_size=260)
+    tok.save(tmp_path / "bpe_tokenizer.json")
+    cfg = GPTConfig(vocab_size=tok.vocab_size, block_size=16, n_layer=1, n_head=1, n_embd=16, dropout=0.0)
+    model = GPT(cfg)
+    torch.save(
+        {"model_state_dict": model.state_dict(), "config": cfg.to_dict(), "tokenizer_type": "bpe"},
+        tmp_path / "bpe_ckpt.pt",
+    )
+
+    app = create_app(artifacts_dir=tmp_path)
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/generate/stream",
+            json={"model": "bpe", "prompt": "a—b", "max_new_tokens": 3, "temperature": 1.0, "top_k": 5},
+        )
+        assert resp.status_code == 200
+        events = _parse_sse(resp.text)
+        assert events[0][0] == "prompt"
+        assert events[0][1]["decoded_text"] == "a—b"
+        token_events = [p for n, p in events if n == "token"]
+        assert len(token_events) == 3
+        all_ids = [t["id"] for t in events[0][1]["tokens"]] + [e["token"]["id"] for e in token_events]
+        assert token_events[-1]["decoded_text"] == tok.decode(all_ids)

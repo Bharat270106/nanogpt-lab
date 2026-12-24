@@ -3,6 +3,7 @@ import { formatTokenLabel } from "../utils/attention";
 
 interface TokenStreamProps {
   tokens: TokenItem[];
+  decodedText?: string;
   promptCount: number;
   selectedIdx: number | null;
   onSelectToken: (idx: number) => void;
@@ -11,12 +12,13 @@ interface TokenStreamProps {
 
 export function TokenStream({
   tokens,
+  decodedText,
   promptCount,
   selectedIdx,
   onSelectToken,
   isStreaming,
 }: TokenStreamProps) {
-  const fullText = tokens.map((t) => t.text).join("");
+  const fullText = decodedText ?? tokens.map((t) => t.text).join("");
 
   return (
     <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
