@@ -19,21 +19,36 @@ from backend.app.schemas import (
 
 
 def create_app(artifacts_dir: Path | None = None) -> FastAPI:
-    resolved_artifacts = artifacts_dir or Path("artifacts")
+    resolved_artifacts = artifacts_dir or (Path(__file__).resolve().parents[2] / "artifacts")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.registry = ModelRegistry(artifacts_dir=resolved_artifacts)
         yield
 
-    app = FastAPI(title="nanoGPT Lab & Attention Inspector", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="nanoGPT Lab & Attention Inspector",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
     )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     @app.get("/api/health", response_model=HealthResponse)
     def health(request: Request) -> HealthResponse:

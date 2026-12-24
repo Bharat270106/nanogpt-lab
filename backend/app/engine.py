@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
-import torch
-import torch.nn.functional as F
+import numpy as np
 from fastapi import HTTPException
 
 from backend.app.schemas import (
@@ -18,24 +18,32 @@ from backend.app.schemas import (
     TokenizedView,
     TokenizeCompareResponse,
 )
-from backend.nanogpt.model import GPT, GPTConfig
+from backend.nanogpt.numpy_gpt import NumpyGPT, softmax_1d
 from backend.nanogpt.tokenizers.base import BaseTokenizer
 from backend.nanogpt.tokenizers.bpe import BPETokenizer
 from backend.nanogpt.tokenizers.char import CharTokenizer
+
+try:
+    import torch
+    from backend.nanogpt.model import GPT, GPTConfig
+
+    _HAS_TORCH = True
+except ImportError:  # pragma: no cover - exercised in lightweight serverless runtime
+    torch = None  # type: ignore[assignment]
+    GPT = None  # type: ignore[assignment,misc]
+    GPTConfig = None  # type: ignore[assignment,misc]
+    _HAS_TORCH = False
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
 class LoadedModel:
     kind: ModelKind
-    model: GPT
+    model: Any
     tokenizer: BaseTokenizer
     info: ModelInfo
-
-
-def _round_list(values: torch.Tensor, digits: int = 5) -> list:
-    if values.ndim == 1:
-        return [round(float(v), digits) for v in values.tolist()]
-    return [_round_list(sub, digits) for sub in values]
+    is_torch: bool
 
 
 def _format_sse(event: str, data: dict) -> str:
@@ -43,11 +51,16 @@ def _format_sse(event: str, data: dict) -> str:
 
 
 class ModelRegistry:
-    """Loads available trained checkpoints and serves inference & inspection."""
+    """Loads available trained checkpoints (.pt or pickle-free .npz) and serves inference."""
 
     def __init__(self, artifacts_dir: Path, device: str | None = None) -> None:
         self.artifacts_dir = artifacts_dir
-        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        if device is not None:
+            self.device = device
+        elif _HAS_TORCH and torch is not None:
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        else:
+            self.device = "cpu (numpy)"
         self.models: dict[ModelKind, LoadedModel | None] = {"char": None, "bpe": None}
         self._load_all()
 
@@ -57,28 +70,54 @@ class ModelRegistry:
             "bpe": BPETokenizer,
         }
         for kind, tok_cls in loaders.items():
-            ckpt_path = self.artifacts_dir / f"{kind}_ckpt.pt"
             tok_path = self.artifacts_dir / f"{kind}_tokenizer.json"
-            if not (ckpt_path.exists() and tok_path.exists()):
+            if not tok_path.exists():
                 continue
 
-            tokenizer = tok_cls.load(tok_path)
-            payload = torch.load(ckpt_path, map_location=self.device, weights_only=True)
-            config = GPTConfig(**payload["config"])
-            model = GPT(config)
-            model.load_state_dict(payload["model_state_dict"])
-            model.to(self.device)
-            model.eval()
+            try:
+                tokenizer = tok_cls.load(tok_path)
+                ckpt_path = self.artifacts_dir / f"{kind}_ckpt.pt"
+                npz_path = self.artifacts_dir / f"{kind}_weights.npz"
+                cfg_path = self.artifacts_dir / f"{kind}_config.json"
 
-            info = ModelInfo(
-                vocab_size=config.vocab_size,
-                block_size=config.block_size,
-                n_layer=config.n_layer,
-                n_head=config.n_head,
-                n_embd=config.n_embd,
-                param_count=model.num_parameters(),
-            )
-            self.models[kind] = LoadedModel(kind=kind, model=model, tokenizer=tokenizer, info=info)
+                if _HAS_TORCH and torch is not None and ckpt_path.exists():
+                    payload = torch.load(ckpt_path, map_location=self.device, weights_only=True)
+                    cfg_dict = payload["config"]
+                    if int(cfg_dict["vocab_size"]) != tokenizer.vocab_size:
+                        raise ValueError("Checkpoint vocab_size does not match tokenizer.")
+                    config = GPTConfig(**cfg_dict)
+                    model = GPT(config)
+                    model.load_state_dict(payload["model_state_dict"])
+                    model.to(self.device)
+                    model.eval()
+                    info = ModelInfo(
+                        vocab_size=config.vocab_size,
+                        block_size=config.block_size,
+                        n_layer=config.n_layer,
+                        n_head=config.n_head,
+                        n_embd=config.n_embd,
+                        param_count=model.num_parameters(),
+                    )
+                    self.models[kind] = LoadedModel(
+                        kind=kind, model=model, tokenizer=tokenizer, info=info, is_torch=True
+                    )
+                elif npz_path.exists() and cfg_path.exists():
+                    np_model = NumpyGPT.from_files(npz_path, cfg_path)
+                    if int(np_model.config["vocab_size"]) != tokenizer.vocab_size:
+                        raise ValueError("Exported weights vocab_size does not match tokenizer.")
+                    info = ModelInfo(
+                        vocab_size=int(np_model.config["vocab_size"]),
+                        block_size=np_model.block_size,
+                        n_layer=np_model.n_layer,
+                        n_head=np_model.n_head,
+                        n_embd=np_model.n_embd,
+                        param_count=np_model.num_parameters(),
+                    )
+                    self.models[kind] = LoadedModel(
+                        kind=kind, model=np_model, tokenizer=tokenizer, info=info, is_torch=False
+                    )
+            except Exception as exc:  # noqa: BLE001 - isolate bad artifact so server stays healthy
+                logger.warning("Failed to load %s model: %s", kind, exc)
 
     def get_benchmarks(self) -> dict:
         bench_path = self.artifacts_dir / "benchmarks.json"
@@ -124,7 +163,18 @@ class ModelRegistry:
         clamped = effective_max < req.max_new_tokens
         return loaded, prompt_ids, effective_max, clamped
 
-    @torch.no_grad()
+    def _forward_np(self, loaded: LoadedModel, ids: list[int]) -> tuple[np.ndarray, np.ndarray]:
+        if not loaded.is_torch:
+            return loaded.model.forward_with_attentions(ids)
+        assert torch is not None
+        with torch.no_grad():
+            idx = torch.tensor([ids], dtype=torch.long, device=self.device)
+            logits, _, attns = loaded.model(idx, return_attentions=True)
+            assert attns is not None
+            last_logits = logits[0, -1].detach().cpu().numpy()
+            attn_stack = np.stack([a[0].detach().cpu().numpy() for a in attns], axis=0)
+            return last_logits, attn_stack
+
     def stream_generation(
         self,
         loaded: LoadedModel,
@@ -134,25 +184,19 @@ class ModelRegistry:
         temperature: float,
         top_k: int,
     ) -> Iterator[str]:
-        model = loaded.model
         tok = loaded.tokenizer
-        idx = torch.tensor([prompt_ids], dtype=torch.long, device=self.device)
-
-        logits, _, attns = model(idx, return_attentions=True)
-        assert attns is not None
-
         all_ids = list(prompt_ids)
         prompt_len = len(prompt_ids)
-        prompt_attns: list[list[list[list[float]]]] = []
-        for layer_attn in attns:
-            layer_list: list[list[list[float]]] = []
-            for head_idx in range(layer_attn.size(1)):
-                head_rows = [
-                    [round(float(v), 5) for v in layer_attn[0, head_idx, r, : r + 1].tolist()]
-                    for r in range(prompt_len)
-                ]
-                layer_list.append(head_rows)
-            prompt_attns.append(layer_list)
+        rng = np.random.default_rng()
+
+        next_logits, prompt_attn_arr = self._forward_np(loaded, all_ids)
+        prompt_attns: list[list[list[list[float]]]] = [
+            [
+                [[round(float(v), 5) for v in prompt_attn_arr[l_idx, h_idx, r, : r + 1]] for r in range(prompt_len)]
+                for h_idx in range(prompt_attn_arr.shape[1])
+            ]
+            for l_idx in range(prompt_attn_arr.shape[0])
+        ]
 
         prompt_tokens = [{"id": tid, "text": tok.token_to_str(tid)} for tid in prompt_ids]
         yield _format_sse(
@@ -167,34 +211,30 @@ class ModelRegistry:
         )
 
         try:
-            next_logits = logits[:, -1, :]
             for step in range(effective_max):
-                scaled = next_logits / temperature
-                k_filter = min(top_k, scaled.size(-1))
-                top_vals, _ = torch.topk(scaled, k_filter)
-                filtered = scaled.masked_fill(scaled < top_vals[:, [-1]], float("-inf"))
-                probs = F.softmax(filtered, dim=-1)
-                next_token = torch.multinomial(probs, num_samples=1)
-                next_id = int(next_token[0, 0].item())
+                scaled = next_logits.astype(np.float64) / temperature
+                k_filter = min(top_k, scaled.shape[-1])
+                top_idx = np.argpartition(scaled, -k_filter)[-k_filter:]
+                top_idx = top_idx[np.argsort(scaled[top_idx])[::-1]]
+
+                top_probs = softmax_1d(scaled[top_idx])
+                next_id = int(rng.choice(top_idx, p=top_probs))
                 all_ids.append(next_id)
 
-                k_disp = min(top_k, scaled.size(-1))
-                top_probs, top_ids = torch.topk(probs[0], k_disp)
                 top_k_items = [
                     {
-                        "id": int(tid.item()),
-                        "text": tok.token_to_str(int(tid.item())),
-                        "prob": round(float(prob.item()), 5),
+                        "id": int(tid),
+                        "text": tok.token_to_str(int(tid)),
+                        "prob": round(float(prob), 5),
                     }
-                    for tid, prob in zip(top_ids, top_probs)
+                    for tid, prob in zip(top_idx, top_probs)
                 ]
 
-                idx = torch.cat([idx, next_token], dim=1)
-                logits, _, step_attns = model(idx, return_attentions=True)
-                assert step_attns is not None
-                next_logits = logits[:, -1, :]
-
-                attention_rows = [_round_list(layer_attn[0, :, -1, :]) for layer_attn in step_attns]
+                next_logits, step_attn_arr = self._forward_np(loaded, all_ids)
+                attention_rows = [
+                    [[round(float(v), 5) for v in step_attn_arr[l_idx, h_idx, -1, :]] for h_idx in range(step_attn_arr.shape[1])]
+                    for l_idx in range(step_attn_arr.shape[0])
+                ]
                 yield _format_sse(
                     "token",
                     {

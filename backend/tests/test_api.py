@@ -143,3 +143,29 @@ def test_bpe_stream_emits_lossless_decoded_text_for_multibyte_utf8(tmp_path: Pat
         assert len(token_events) == 3
         all_ids = [t["id"] for t in events[0][1]["tokens"]] + [e["token"]["id"] for e in token_events]
         assert token_events[-1]["decoded_text"] == tok.decode(all_ids)
+
+
+def test_api_serves_from_npz_without_pt_checkpoint(tmp_path: Path):
+    from scripts.export_weights import export_checkpoint_to_npz
+
+    _write_tiny_char_artifact(tmp_path, block_size=16)
+    export_checkpoint_to_npz(
+        tmp_path / "char_ckpt.pt",
+        tmp_path / "char_weights.npz",
+        tmp_path / "char_config.json",
+    )
+    (tmp_path / "char_ckpt.pt").unlink()  # remove .pt so only .npz remains
+
+    app = create_app(artifacts_dir=tmp_path)
+    with TestClient(app) as client:
+        health = client.get("/api/health").json()
+        assert health["models"]["char"]["block_size"] == 16
+        resp = client.post(
+            "/api/generate/stream",
+            json={"model": "char", "prompt": "ab", "max_new_tokens": 4, "temperature": 0.8, "top_k": 3},
+        )
+        assert resp.status_code == 200
+        events = _parse_sse(resp.text)
+        assert events[0][0] == "prompt"
+        assert sum(1 for n, _ in events if n == "token") == 4
+        assert events[-1][0] == "done"
